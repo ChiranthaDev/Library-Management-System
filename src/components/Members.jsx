@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { fetchMembers, createMember, updateMember, deleteMember } from '../utils/api';
 import '../styles/Members.css';
 
 const Members = () => {
@@ -10,25 +11,58 @@ const Members = () => {
   const [currentMember, setCurrentMember] = useState(null);
   const [formData, setFormData] = useState({
     name: '',
-    email: '',
+    address: '',
     phone: '',
-    membershipDate: ''
+    membership_date: ''
   });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  // Sample member data with updated names and emails
-  const sampleMembers = [
-    { id: 1, name: 'Chirantha J Ellepola', email: 'chirantha.ellepola@example.com', phone: '123-456-7890', membershipDate: '2023-01-15' },
-    { id: 2, name: 'Lakshitha Dinesh', email: 'lakshitha.dinesh@example.com', phone: '098-765-4321', membershipDate: '2023-02-20' },
-    { id: 3, name: 'Nadeesha Akalanka', email: 'nadeesha.akalanka@example.com', phone: '555-123-4567', membershipDate: '2023-03-10' },
-    { id: 4, name: 'Kavishka Fonseka', email: 'kavishka.fonseka@example.com', phone: '444-987-6543', membershipDate: '2023-04-05' },
-    { id: 5, name: 'Nimesh Harsha', email: 'nimesh.harsha@example.com', phone: '333-555-7777', membershipDate: '2023-05-12' },
-    { id: 6, name: 'Harshana Prabhath', email: 'harshana.prabhath@example.com', phone: '222-444-6666', membershipDate: '2023-06-18' },
-    { id: 7, name: 'Dinura Weerasingha', email: 'dinura.weerasingha@example.com', phone: '111-333-5555', membershipDate: '2023-07-22' }
+  // Mock sample members data
+  const mockMembers = [
+    { id: 1, name: 'Alice Johnson', address: '123 Main St', phone: '0712345678', membership_date: '2026-03-03' },
+    { id: 2, name: 'Bob Smith', address: '456 Oak Ave', phone: '0719876543', membership_date: '2026-03-03' },
+    { id: 3, name: 'Carol Lee', address: '789 Pine Rd', phone: '0715551234', membership_date: '2026-03-03' },
+    { id: 4, name: 'David Kim', address: '321 Elm St', phone: '0712223334', membership_date: '2026-03-03' },
+    { id: 5, name: 'Eva Wang', address: '654 Maple Blvd', phone: '0713334445', membership_date: '2026-03-03' },
+    { id: 6, name: 'Frank Jones', address: '987 Cedar Ln', phone: '0714445556', membership_date: '2026-03-03' },
+    { id: 7, name: 'Grace Chen', address: '159 Spruce Ct', phone: '0715556667', membership_date: '2026-03-03' },
+    { id: 8, name: 'Henry Liu', address: '753 Birch Dr', phone: '0716667778', membership_date: '2026-03-03' },
+    { id: 9, name: 'Ivy Patel', address: '258 Willow Way', phone: '0717778889', membership_date: '2026-03-03' },
+    { id: 10, name: 'Jack Brown', address: '147 Aspen Pl', phone: '0718889990', membership_date: '2026-03-03' }
   ];
 
+
+  // Fetch members from backend
+  const fetchMembersData = async () => {
+    try {
+      setLoading(true);
+      const data = await fetchMembers();
+      
+      if (data.members && data.members.length > 0) {
+        // Map the database fields to component fields
+        const mappedMembers = data.members.map(member => ({
+          id: member.id,
+          name: member.name,
+          address: member.address,
+          phone: member.phone,
+          membership_date: member.membership_date
+        }));
+        setMembers(mappedMembers);
+      } else {
+        // Use mock data if API returns empty
+        setMembers(mockMembers);
+      }
+    } catch (err) {
+      // Use mock data on error
+      setMembers(mockMembers);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    // In a real app, this data would come from an API
-    setMembers(sampleMembers);
+    fetchMembersData();
   }, []);
 
   const handleInputChange = (e) => {
@@ -43,9 +77,9 @@ const Members = () => {
     setCurrentMember(null);
     setFormData({
       name: '',
-      email: '',
+      address: '',
       phone: '',
-      membershipDate: ''
+      membership_date: ''
     });
     setShowAddForm(true);
   };
@@ -54,51 +88,80 @@ const Members = () => {
     setCurrentMember(member);
     setFormData({
       name: member.name,
-      email: member.email,
+      address: member.address,
       phone: member.phone,
-      membershipDate: member.membershipDate
+      membership_date: member.membership_date
     });
     setShowEditForm(true);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (currentMember) {
-      // Edit existing member
-      setMembers(prev => prev.map(member => 
-        member.id === currentMember.id 
-          ? { ...member, ...formData }
-          : member
-      ));
-    } else {
-      // Add new member
-      const newMember = {
-        id: members.length + 1,
-        ...formData
+    try {
+      const memberData = {
+        name: formData.name,
+        address: formData.address,
+        phone: formData.phone,
+        membership_date: formData.membership_date
       };
-      setMembers(prev => [...prev, newMember]);
+      
+      if (currentMember) {
+        // Edit existing member
+        const data = await updateMember(undefined, currentMember.id, memberData);
+      
+        if (data.message) {
+          await fetchMembersData(); // Refresh the member list
+        } else {
+          setError('Failed to update member');
+          return;
+        }
+      } else {
+        // Add new member
+        const data = await createMember(undefined, memberData);
+      
+        if (data.message) {
+          await fetchMembersData(); // Refresh the member list
+        } else {
+          setError('Failed to add member');
+          return;
+        }
+      }
+      
+      // Reset form
+      setFormData({
+        name: '',
+        address: '',
+        phone: '',
+        membership_date: ''
+      });
+      setShowAddForm(false);
+      setShowEditForm(false);
+    } catch (err) {
+      setError('Error saving member: ' + err.message);
     }
-    setFormData({
-      name: '',
-      email: '',
-      phone: '',
-      membershipDate: ''
-    });
-    setShowAddForm(false);
-    setShowEditForm(false);
   };
 
-  const handleDelete = (id) => {
-    setMembers(prev => prev.filter(member => member.id !== id));
+  const handleDelete = async (id) => {
+    try {
+      const data = await deleteMember(undefined, id);
+      
+      if (data.message) {
+        await fetchMembersData(); // Refresh the member list
+      } else {
+        setError('Failed to delete member');
+      }
+    } catch (err) {
+      setError('Error deleting member: ' + err.message);
+    }
   };
 
   const filteredMembers = members.filter(member => {
     const matchesSearch = 
       member.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      member.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      member.phone.includes(searchTerm);
+      (member.address && member.address.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (member.phone && member.phone.includes(searchTerm));
     
-    const matchesDate = dateFilter ? member.membershipDate.includes(dateFilter) : true;
+    const matchesDate = dateFilter ? member.membership_date && member.membership_date.includes(dateFilter) : true;
     
     return matchesSearch && matchesDate;
   });
@@ -118,113 +181,152 @@ const Members = () => {
         </button>
       </div>
 
-      {/* Filter Section */}
-      <div className="filter-section">
-        <div className="filter-grid">
-          <div>
-            <label className="form-label">Search</label>
-            <input
-              type="text"
-              placeholder="Search by name, email, or phone..."
-              className="form-control"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
-          <div>
-            <label className="form-label">Membership Date</label>
-            <input
-              type="text"
-              placeholder="Filter by date (YYYY-MM-DD)"
-              className="form-control"
-              value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value)}
-            />
-          </div>
+      {error && (
+        <div className="alert alert-error">
+          {error}
+        </div>
+      )}
+
+      {/* Search and Filters */}
+      <div className="filters">
+        <div className="search-box">
+          <input
+            type="text"
+            placeholder="Search members..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </div>
+        
+        <div className="filter-group">
+          <input
+            type="date"
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value)}
+            placeholder="Filter by date"
+          />
         </div>
       </div>
 
-      {/* Add/Edit Member Form Modal */}
-      {(showAddForm || showEditForm) && (
-        <div className="form-container">
-          <div className="form-card">
-            <div className="form-header">
-              <h3 className="form-title">{showEditForm ? 'Edit Member' : 'Add New Member'}</h3>
+      {/* Members Table */}
+      {loading ? (
+        <div className="loading">Loading members...</div>
+      ) : (
+        <div className="table-container">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Address</th>
+                <th>Phone</th>
+                <th>Membership Date</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredMembers.length > 0 ? (
+                filteredMembers.map(member => (
+                  <tr key={member.id}>
+                    <td>{member.name}</td>
+                    <td>{member.address || 'N/A'}</td>
+                    <td>{member.phone || 'N/A'}</td>
+                    <td>{member.membership_date}</td>
+                    <td>
+                      <button 
+                        className="btn btn-secondary"
+                        onClick={() => handleEditMember(member)}
+                      >
+                        Edit
+                      </button>
+                      <button 
+                        className="btn btn-danger"
+                        onClick={() => handleDelete(member.id)}
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="5" className="no-data">
+                    No members found
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Add Member Modal */}
+      {showAddForm && (
+        <div className="modal-overlay">
+          <div className="modal">
+            <div className="modal-header">
+              <h3>Add New Member</h3>
               <button 
-                onClick={() => {
-                  setShowAddForm(false);
-                  setShowEditForm(false);
-                }}
-                className="form-close"
+                className="close-btn"
+                onClick={() => setShowAddForm(false)}
               >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
+                &times;
               </button>
             </div>
             <form onSubmit={handleSubmit}>
-              <div className="form-body">
+              <div className="form-group">
+                <label>Name:</label>
+                <input
+                  type="text"
+                  name="name"
+                  value={formData.name}
+                  onChange={handleInputChange}
+                  required
+                />
+              </div>
+              
+              <div className="form-group">
+                <label>Address:</label>
+                <input
+                  type="text"
+                  name="address"
+                  value={formData.address}
+                  onChange={handleInputChange}
+                />
+              </div>
+              
+              <div className="form-row">
                 <div className="form-group">
-                  <label className="form-label">Full Name</label>
-                  <input
-                    type="text"
-                    name="name"
-                    value={formData.name}
-                    onChange={handleInputChange}
-                    className="form-control"
-                    required
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Email</label>
-                  <input
-                    type="email"
-                    name="email"
-                    value={formData.email}
-                    onChange={handleInputChange}
-                    className="form-control"
-                    required
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Phone</label>
+                  <label>Phone:</label>
                   <input
                     type="text"
                     name="phone"
                     value={formData.phone}
                     onChange={handleInputChange}
-                    className="form-control"
-                    required
                   />
                 </div>
+                
                 <div className="form-group">
-                  <label className="form-label">Membership Date</label>
+                  <label>Membership Date:</label>
                   <input
                     type="date"
-                    name="membershipDate"
-                    value={formData.membershipDate}
+                    name="membership_date"
+                    value={formData.membership_date}
                     onChange={handleInputChange}
-                    className="form-control"
                     required
                   />
                 </div>
               </div>
-              <div className="form-footer">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowAddForm(false);
-                    setShowEditForm(false);
-                  }}
-                  className="btn btn-outline"
+              
+              <div className="modal-footer">
+                <button 
+                  type="button" 
+                  className="btn btn-secondary"
+                  onClick={() => setShowAddForm(false)}
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                >
-                  {showEditForm ? 'Update Member' : 'Add Member'}
+                <button type="submit" className="btn btn-primary">
+                  Add Member
                 </button>
               </div>
             </form>
@@ -232,54 +334,80 @@ const Members = () => {
         </div>
       )}
 
-      {/* Members Table */}
-      <div className="table-container">
-        <table>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Email</th>
-              <th>Phone</th>
-              <th>Membership Date</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredMembers.map((member) => (
-              <tr key={member.id}>
-                <td>{member.name}</td>
-                <td>{member.email}</td>
-                <td>{member.phone}</td>
-                <td>{member.membershipDate}</td>
-                <td>
-                  <div className="btn-group">
-                    <button 
-                      onClick={() => handleEditMember(member)}
-                      className="btn btn-sm btn-outline"
-                    >
-                      Edit
-                    </button>
-                    <button 
-                      onClick={() => handleDelete(member.id)}
-                      className="btn btn-sm btn-danger"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {filteredMembers.length === 0 && (
-          <div className="empty-state">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-            </svg>
-            <p>No members found matching your search criteria.</p>
+      {/* Edit Member Modal */}
+      {showEditForm && (
+        <div className="modal-overlay">
+          <div className="modal">
+            <div className="modal-header">
+              <h3>Edit Member</h3>
+              <button 
+                className="close-btn"
+                onClick={() => setShowEditForm(false)}
+              >
+                &times;
+              </button>
+            </div>
+            <form onSubmit={handleSubmit}>
+              <div className="form-group">
+                <label>Name:</label>
+                <input
+                  type="text"
+                  name="name"
+                  value={formData.name}
+                  onChange={handleInputChange}
+                  required
+                />
+              </div>
+              
+              <div className="form-group">
+                <label>Address:</label>
+                <input
+                  type="text"
+                  name="address"
+                  value={formData.address}
+                  onChange={handleInputChange}
+                />
+              </div>
+              
+              <div className="form-row">
+                <div className="form-group">
+                  <label>Phone:</label>
+                  <input
+                    type="text"
+                    name="phone"
+                    value={formData.phone}
+                    onChange={handleInputChange}
+                  />
+                </div>
+                
+                <div className="form-group">
+                  <label>Membership Date:</label>
+                  <input
+                    type="date"
+                    name="membership_date"
+                    value={formData.membership_date}
+                    onChange={handleInputChange}
+                    required
+                  />
+                </div>
+              </div>
+              
+              <div className="modal-footer">
+                <button 
+                  type="button" 
+                  className="btn btn-secondary"
+                  onClick={() => setShowEditForm(false)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary">
+                  Update Member
+                </button>
+              </div>
+            </form>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 };

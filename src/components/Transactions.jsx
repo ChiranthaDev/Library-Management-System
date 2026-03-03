@@ -1,111 +1,223 @@
 import React, { useState, useEffect } from 'react';
+import { 
+  fetchTransactions as fetchTransactionsAPI, 
+  fetchBooks as fetchBooksAPI, 
+  fetchMembers as fetchMembersAPI,
+  fetchOverdueBooks as fetchOverdueBooksAPI,
+  createTransaction,
+  returnBook,
+  deleteTransaction
+} from '../utils/api';
 import '../styles/Transactions.css';
 import BorrowBook from './BorrowBook';
 import ReturnBook from './ReturnBook';
 
 const Transactions = () => {
   const [transactions, setTransactions] = useState([]);
+  const [books, setBooks] = useState([]);
+  const [members, setMembers] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [showBorrowForm, setShowBorrowForm] = useState(false);
   const [showReturnForm, setShowReturnForm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [overdueBooks, setOverdueBooks] = useState([]);
 
-  // Sample data
-  const sampleBooks = [
-    { id: 1, title: 'The Great Gatsby', author: 'F. Scott Fitzgerald' },
-    { id: 2, title: 'To Kill a Mockingbird', author: 'Harper Lee' },
-    { id: 3, title: '1984', author: 'George Orwell' },
-    { id: 4, title: 'Pride and Prejudice', author: 'Jane Austen' },
-    { id: 5, title: 'The Catcher in the Rye', author: 'J.D. Salinger' },
-    { id: 6, title: 'Animal Farm', author: 'George Orwell' }
+  // Mock sample data
+  const mockTransactionsData = [
+    { id: 1, member_id: 1, member_name: 'Alice Johnson', book_id: 2, book_title: '1984', borrow_date: '2026-02-20', due_date: '2026-03-06', return_date: null },
+    { id: 2, member_id: 2, member_name: 'Bob Smith', book_id: 3, book_title: 'To Kill a Mockingbird', borrow_date: '2026-02-25', due_date: '2026-03-11', return_date: null },
+    { id: 3, member_id: 3, member_name: 'Carol Lee', book_id: 4, book_title: 'The Great Gatsby', borrow_date: '2026-02-28', due_date: '2026-03-14', return_date: null },
+    { id: 4, member_id: 4, member_name: 'David Kim', book_id: 5, book_title: 'Moby Dick', borrow_date: '2026-02-15', due_date: '2026-03-01', return_date: null },
+    { id: 5, member_id: 5, member_name: 'Eva Wang', book_id: 6, book_title: 'Pride and Prejudice', borrow_date: '2026-02-20', due_date: '2026-03-06', return_date: null },
+    { id: 6, member_id: 1, member_name: 'Alice Johnson', book_id: 7, book_title: 'War and Peace', borrow_date: '2026-02-10', due_date: '2026-02-24', return_date: '2026-02-25' },
+    { id: 7, member_id: 2, member_name: 'Bob Smith', book_id: 1, book_title: 'The Adventures of Tom Sawyer', borrow_date: '2026-01-20', due_date: '2026-02-06', return_date: '2026-02-07' }
   ];
 
-  const sampleMembers = [
-    { id: 1, name: 'Chirantha J Ellepola' },
-    { id: 2, name: 'Lakshitha Dinesh' },
-    { id: 3, name: 'Nadeesha Akalanka' },
-    { id: 4, name: 'Kavishka Fonseka' },
-    { id: 5, name: 'Nimesh Harsha' }
+  const mockBooksData = [
+    { id: 1, title: 'The Adventures of Tom Sawyer', available_copies: 5 },
+    { id: 2, title: '1984', available_copies: 4 },
+    { id: 3, title: 'To Kill a Mockingbird', available_copies: 6 },
+    { id: 4, title: 'The Great Gatsby', available_copies: 3 },
+    { id: 5, title: 'Moby Dick', available_copies: 2 }
   ];
 
-  const sampleTransactions = [
-    { id: 1, memberId: 1, memberName: 'Chirantha J Ellepola', bookId: 1, bookTitle: 'The Great Gatsby', borrowDate: '2023-05-01', dueDate: '2023-05-15', returnDate: null },
-    { id: 2, memberId: 2, memberName: 'Lakshitha Dinesh', bookId: 2, bookTitle: 'To Kill a Mockingbird', borrowDate: '2023-05-03', dueDate: '2023-05-17', returnDate: '2023-05-10' },
-    { id: 3, memberId: 3, memberName: 'Nadeesha Akalanka', bookId: 3, bookTitle: '1984', borrowDate: '2023-05-05', dueDate: '2023-05-19', returnDate: null },
-    { id: 4, memberId: 4, memberName: 'Kavishka Fonseka', bookId: 4, bookTitle: 'Pride and Prejudice', borrowDate: '2023-05-10', dueDate: '2023-05-24', returnDate: null },
-    { id: 5, memberId: 5, memberName: 'Nimesh Harsha', bookId: 5, bookTitle: 'The Catcher in the Rye', borrowDate: '2023-05-12', dueDate: '2023-05-26', returnDate: '2023-05-20' }
+  const mockMembersData = [
+    { id: 1, name: 'Alice Johnson' },
+    { id: 2, name: 'Bob Smith' },
+    { id: 3, name: 'Carol Lee' },
+    { id: 4, name: 'David Kim' },
+    { id: 5, name: 'Eva Wang' }
   ];
 
-  const [books] = useState(sampleBooks);
-  const [members] = useState(sampleMembers);
+
+  // Fetch transactions from backend
+  const fetchTransactions = async () => {
+    try {
+      setLoading(true);
+      const data = await fetchTransactionsAPI();
+      
+      if (data.transactions && data.transactions.length > 0) {
+        // Map the database fields to component fields
+        const mappedTransactions = data.transactions.map(transaction => ({
+          id: transaction.id,
+          memberId: transaction.member_id,
+          memberName: transaction.member_name,
+          bookId: transaction.book_id,
+          bookTitle: transaction.book_title,
+          borrowDate: transaction.borrow_date,
+          dueDate: transaction.due_date,
+          returnDate: transaction.return_date
+        }));
+        setTransactions(mappedTransactions);
+      } else {
+        // Use mock data if API returns empty
+        setTransactions(mockTransactionsData);
+      }
+    } catch (err) {
+      // Use mock data on error
+      setTransactions(mockTransactionsData);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Fetch books from backend
+  const fetchBooks = async () => {
+    try {
+      const data = await fetchBooksAPI();
+      if (data.books && data.books.length > 0) {
+        setBooks(data.books);
+      } else {
+        setBooks(mockBooksData);
+      }
+    } catch (err) {
+      setBooks(mockBooksData);
+    }
+  };
+
+  // Fetch members from backend
+  const fetchMembers = async () => {
+    try {
+      const data = await fetchMembersAPI();
+      if (data.members && data.members.length > 0) {
+        setMembers(data.members);
+      } else {
+        setMembers(mockMembersData);
+      }
+    } catch (err) {
+      setMembers(mockMembersData);
+    }
+  };
+
+  // Fetch overdue books from backend
+  const fetchOverdueBooks = async () => {
+    try {
+      const data = await fetchOverdueBooksAPI();
+      if (data.overdueBooks) {
+        setOverdueBooks(data.overdueBooks);
+      } else {
+        const localOverdue = transactions.filter(transaction => 
+          !transaction.returnDate && isOverdue(transaction.dueDate, null)
+        ).slice(0, 5).map(transaction => ({
+          id: transaction.id,
+          member: transaction.memberName,
+          book: transaction.bookTitle,
+          dueDate: transaction.dueDate,
+          fine: `LKR ${calculateFine(transaction.dueDate, null)}`
+        }));
+        setOverdueBooks(localOverdue);
+      }
+    } catch (err) {
+      const localOverdue = transactions.filter(transaction => 
+        !transaction.returnDate && isOverdue(transaction.dueDate, null)
+      ).slice(0, 5).map(transaction => ({
+        id: transaction.id,
+        member: transaction.memberName,
+        book: transaction.bookTitle,
+        dueDate: transaction.dueDate,
+        fine: `LKR ${calculateFine(transaction.dueDate, null)}`
+      }));
+      setOverdueBooks(localOverdue);
+    }
+  };
 
   useEffect(() => {
-    // In a real app, this data would come from an API
-    setTransactions(sampleTransactions);
+    fetchTransactions();
+    fetchBooks();
+    fetchMembers();
   }, []);
 
-  const handleBorrowSubmit = (borrowFormData) => {
-    const selectedBook = books.find(book => book.id === parseInt(borrowFormData.bookId));
-    const selectedMember = members.find(member => member.id === parseInt(borrowFormData.memberId));
-    
-    if (selectedBook && selectedMember) {
-      const newTransaction = {
-        id: transactions.length + 1,
-        memberId: parseInt(borrowFormData.memberId),
-        memberName: selectedMember.name,
-        bookId: parseInt(borrowFormData.bookId),
-        bookTitle: selectedBook.title,
-        borrowDate: borrowFormData.borrowDate,
-        dueDate: borrowFormData.dueDate,
-        returnDate: null
+  useEffect(() => {
+    if (transactions.length > 0) {
+      fetchOverdueBooks();
+    }
+  }, [transactions.length]);
+
+  const handleBorrowSubmit = async (borrowFormData) => {
+    try {
+      const transactionData = {
+        member_id: parseInt(borrowFormData.memberId),
+        book_id: parseInt(borrowFormData.bookId),
+        borrow_date: borrowFormData.borrowDate,
+        due_date: borrowFormData.dueDate
       };
-      setTransactions(prev => [...prev, newTransaction]);
-    }
-    
-    setShowBorrowForm(false);
-  };
 
-  const handleReturnSubmit = (returnFormData) => {
-    const transactionId = parseInt(returnFormData.transactionId);
-    const returnDate = returnFormData.returnDate || new Date().toISOString().split('T')[0];
-    
-    setTransactions(prev => 
-      prev.map(transaction => 
-        transaction.id === transactionId 
-          ? { ...transaction, returnDate } 
-          : transaction
-      )
-    );
-    setShowReturnForm(false);
-  };
+      const data = await createTransaction(undefined, transactionData);
 
-  const handleDelete = (id) => {
-    setTransactions(prev => prev.filter(transaction => transaction.id !== id));
-  };
-
-  // Calculate fine for overdue books (LKR 100 per day)
-  const calculateFine = (dueDate, returnDate) => {
-    if (!returnDate) {
-      const today = new Date();
-      const due = new Date(dueDate);
-      if (due < today) {
-        const diffTime = Math.abs(today - due);
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-        return (diffDays * 100).toFixed(2);
+      if (data.message) {
+        // Refresh transactions list
+        await fetchTransactions();
+        await fetchOverdueBooks();
+        setShowBorrowForm(false);
+      } else {
+        setError('Failed to create transaction: ' + data.message);
       }
-      return '0.00';
-    } else {
-      const returnDt = new Date(returnDate);
-      const due = new Date(dueDate);
-      if (due < returnDt) {
-        const diffTime = Math.abs(returnDt - due);
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-        return (diffDays * 100).toFixed(2);
-      }
-      return '0.00';
+    } catch (err) {
+      setError('Error creating transaction: ' + err.message);
     }
   };
 
+  const handleReturnSubmit = async (returnFormData) => {
+    try {
+      const returnData = {
+        return_date: returnFormData.returnDate || new Date().toISOString().split('T')[0],
+        fine_amount: returnFormData.fineAmount || 0
+      };
+
+      const data = await returnBook(undefined, returnFormData.transactionId, returnData);
+
+      if (data.message) {
+        // Refresh transactions list
+        await fetchTransactions();
+        await fetchOverdueBooks();
+        setShowReturnForm(false);
+      } else {
+        setError('Failed to return book: ' + data.message);
+      }
+    } catch (err) {
+      setError('Error returning book: ' + err.message);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    try {
+      const data = await deleteTransaction(undefined, id);
+      
+      if (data.message) {
+        // Refresh transactions list
+        await fetchTransactions();
+        await fetchOverdueBooks();
+      } else {
+        setError('Failed to delete transaction: ' + data.message);
+      }
+    } catch (err) {
+      setError('Error deleting transaction: ' + err.message);
+    }
+  };
+
+  // Check if a book is overdue
   const isOverdue = (dueDate, returnDate) => {
     if (returnDate) return false;
     const today = new Date();
@@ -113,43 +225,37 @@ const Transactions = () => {
     return due < today;
   };
 
+  // Calculate fine amount (LKR 10 per day overdue)
+  const calculateFine = (dueDate, returnDate) => {
+    if (returnDate) return 0;
+    const today = new Date();
+    const due = new Date(dueDate);
+    if (due >= today) return 0;
+    
+    const diffTime = Math.abs(today - due);
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    return diffDays * 10; // LKR 10 per day
+  };
+
   const filteredTransactions = transactions.filter(transaction => {
     const matchesSearch = 
-      transaction.memberName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      transaction.bookTitle.toLowerCase().includes(searchTerm.toLowerCase());
+      (transaction.memberName && transaction.memberName.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (transaction.bookTitle && transaction.bookTitle.toLowerCase().includes(searchTerm.toLowerCase()));
     
     const matchesStatus = statusFilter 
-      ? statusFilter === 'overdue' 
-        ? isOverdue(transaction.dueDate, transaction.returnDate) && !transaction.returnDate
-        : statusFilter === 'returned'
-          ? transaction.returnDate !== null
-          : statusFilter === 'borrowed'
-            ? transaction.returnDate === null && !isOverdue(transaction.dueDate, transaction.returnDate)
-            : true
+      ? statusFilter === 'returned' 
+        ? transaction.returnDate 
+        : !transaction.returnDate
       : true;
     
     return matchesSearch && matchesStatus;
   });
 
-  // Calculate total fines
-  const totalFines = transactions.reduce((total, transaction) => {
-    return total + parseFloat(calculateFine(transaction.dueDate, transaction.returnDate));
-  }, 0);
-
   return (
     <div>
       <div className="page-header">
         <h2 className="page-title">Transactions</h2>
-        <div className="btn-group">
-          <button 
-            onClick={() => setShowReturnForm(true)}
-            className="btn btn-secondary"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
-            </svg>
-            Return Book
-          </button>
+        <div className="action-buttons">
           <button 
             onClick={() => setShowBorrowForm(true)}
             className="btn btn-primary"
@@ -159,177 +265,155 @@ const Transactions = () => {
             </svg>
             Borrow Book
           </button>
+          <button 
+            onClick={() => setShowReturnForm(true)}
+            className="btn btn-secondary"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Return Book
+          </button>
         </div>
       </div>
 
-      {/* Summary Stats */}
-      <div className="dashboard-grid">
-        <div className="stat-card blue">
-          <div className="stat-card-header">
-            <div>
-              <p className="stat-card-title">Total Transactions</p>
-              <p className="stat-card-value">{transactions.length}</p>
-            </div>
-            <div className="stat-card-icon">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-              </svg>
-            </div>
-          </div>
+      {error && (
+        <div className="alert alert-error">
+          {error}
         </div>
-        <div className="stat-card yellow">
-          <div className="stat-card-header">
-            <div>
-              <p className="stat-card-title">Active Borrowings</p>
-              <p className="stat-card-value">{transactions.filter(t => !t.returnDate).length}</p>
-            </div>
-            <div className="stat-card-icon">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-              </svg>
-            </div>
-          </div>
-        </div>
-        <div className="stat-card red">
-          <div className="stat-card-header">
-            <div>
-              <p className="stat-card-title">Total Fines</p>
-              <p className="stat-card-value">LKR {totalFines.toFixed(2)}</p>
-            </div>
-            <div className="stat-card-icon">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Filter Section */}
-      <div className="filter-section">
-        <div className="filter-grid">
-          <div>
-            <label className="form-label">Search</label>
-            <input
-              type="text"
-              placeholder="Search by member name or book title..."
-              className="form-control"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
-          <div>
-            <label className="form-label">Status</label>
-            <select
-              className="form-control"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="">All Statuses</option>
-              <option value="borrowed">Borrowed</option>
-              <option value="returned">Returned</option>
-              <option value="overdue">Overdue</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* Borrow Book Form Modal */}
-      {showBorrowForm && (
-        <BorrowBook 
-          books={books}
-          members={members}
-          onBorrowSubmit={handleBorrowSubmit}
-          onClose={() => setShowBorrowForm(false)}
-        />
       )}
 
-      {/* Return Book Form Modal */}
-      {showReturnForm && (
-        <ReturnBook 
-          transactions={transactions}
-          onReturnSubmit={handleReturnSubmit}
-          onClose={() => setShowReturnForm(false)}
-        />
-      )}
+      {/* Search and Filters */}
+      <div className="filters">
+        <div className="search-box">
+          <input
+            type="text"
+            placeholder="Search transactions..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </div>
+        
+        <div className="filter-group">
+          <select 
+            value={statusFilter} 
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="">All Status</option>
+            <option value="borrowed">Borrowed</option>
+            <option value="returned">Returned</option>
+          </select>
+        </div>
+      </div>
 
       {/* Transactions Table */}
-      <div className="table-container">
-        <table>
-          <thead>
-            <tr>
-              <th>Member</th>
-              <th>Book</th>
-              <th>Borrow Date</th>
-              <th>Due Date</th>
-              <th>Return Date</th>
-              <th>Fine</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredTransactions.map((transaction) => (
-              <tr key={transaction.id}>
-                <td>{transaction.memberName}</td>
-                <td>{transaction.bookTitle}</td>
-                <td>{transaction.borrowDate}</td>
-                <td>{transaction.dueDate}</td>
-                <td>
-                  {transaction.returnDate || '-'}
-                </td>
-                <td>
-                  <span className={parseFloat(calculateFine(transaction.dueDate, transaction.returnDate)) > 0 ? 'status-badge overdue' : ''}>
-                    LKR {calculateFine(transaction.dueDate, transaction.returnDate)}
-                  </span>
-                </td>
-                <td>
-                  {transaction.returnDate ? (
-                    <span className="status-badge returned">
-                      <span className="status-dot"></span>
-                      Returned
-                    </span>
-                  ) : isOverdue(transaction.dueDate, transaction.returnDate) ? (
-                    <span className="status-badge overdue">
-                      <span className="status-dot"></span>
-                      Overdue
-                    </span>
-                  ) : (
-                    <span className="status-badge borrowed">
-                      <span className="status-dot"></span>
-                      Borrowed
-                    </span>
-                  )}
-                </td>
-                <td>
-                  {!transaction.returnDate && (
-                    <button 
-                      onClick={() => setShowReturnForm(true)}
-                      className="btn btn-sm btn-success"
-                    >
-                      Return
-                    </button>
-                  )}
-                  <button 
-                    onClick={() => handleDelete(transaction.id)}
-                    className="btn btn-sm btn-danger"
-                  >
-                    Delete
-                  </button>
-                </td>
+      {loading ? (
+        <div className="loading">Loading transactions...</div>
+      ) : (
+        <div className="table-container">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Member</th>
+                <th>Book</th>
+                <th>Borrow Date</th>
+                <th>Due Date</th>
+                <th>Return Date</th>
+                <th>Status</th>
+                <th>Actions</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-        {filteredTransactions.length === 0 && (
-          <div className="empty-state">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-            </svg>
-            <p>No transactions found matching your search criteria.</p>
+            </thead>
+            <tbody>
+              {filteredTransactions.length > 0 ? (
+                filteredTransactions.map(transaction => (
+                  <tr key={transaction.id}>
+                    <td>{transaction.memberName}</td>
+                    <td>{transaction.bookTitle}</td>
+                    <td>{transaction.borrowDate}</td>
+                    <td>{transaction.dueDate}</td>
+                    <td>{transaction.returnDate || 'N/A'}</td>
+                    <td>
+                      <span className={`status ${transaction.returnDate ? 'returned' : isOverdue(transaction.dueDate, transaction.returnDate) ? 'overdue' : 'borrowed'}`}>
+                        {transaction.returnDate ? 'Returned' : isOverdue(transaction.dueDate, transaction.returnDate) ? 'Overdue' : 'Borrowed'}
+                      </span>
+                    </td>
+                    <td>
+                      {!transaction.returnDate && (
+                        <button 
+                          className="btn btn-secondary"
+                          onClick={() => {
+                            setShowReturnForm(true);
+                            // Pass transaction data to return form
+                          }}
+                        >
+                          Return
+                        </button>
+                      )}
+                      <button 
+                        className="btn btn-danger"
+                        onClick={() => handleDelete(transaction.id)}
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="7" className="no-data">
+                    No transactions found
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Borrow Book Modal */}
+      {showBorrowForm && (
+        <div className="modal-overlay">
+          <div className="modal modal-lg">
+            <div className="modal-header">
+              <h3>Borrow Book</h3>
+              <button 
+                className="close-btn"
+                onClick={() => setShowBorrowForm(false)}
+              >
+                &times;
+              </button>
+            </div>
+            <BorrowBook 
+              books={books}
+              members={members}
+              onSubmit={handleBorrowSubmit}
+              onCancel={() => setShowBorrowForm(false)}
+            />
           </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      {/* Return Book Modal */}
+      {showReturnForm && (
+        <div className="modal-overlay">
+          <div className="modal modal-lg">
+            <div className="modal-header">
+              <h3>Return Book</h3>
+              <button 
+                className="close-btn"
+                onClick={() => setShowReturnForm(false)}
+              >
+                &times;
+              </button>
+            </div>
+            <ReturnBook 
+              transactions={transactions.filter(t => !t.returnDate)}
+              onSubmit={handleReturnSubmit}
+              onCancel={() => setShowReturnForm(false)}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

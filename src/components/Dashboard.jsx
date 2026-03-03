@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { fetchDashboardStats, fetchRecentTransactions, fetchOverdueBooks } from '../utils/api';
 import '../styles/Dashboard.css';
 
 const Dashboard = () => {
@@ -12,41 +13,90 @@ const Dashboard = () => {
   });
 
   const [recentTransactions, setRecentTransactions] = useState([]);
-  const [overdueBooks, setOverdueBooks] = useState([]);
+  const [overdueBooksList, setOverdueBooksList] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  // Mock sample data
+  const mockStats = {
+    totalBooks: 10,
+    totalMembers: 10,
+    borrowedBooks: 7,
+    overdueBooks: 2,
+    totalTransactions: 15,
+    totalFines: 5000
+  };
+
+  const mockTransactions = [
+    { id: 1, member_name: 'Alice Johnson', book_title: '1984', borrow_date: '2026-02-20', due_date: '2026-03-06', return_date: null },
+    { id: 2, member_name: 'Bob Smith', book_title: 'To Kill a Mockingbird', borrow_date: '2026-02-25', due_date: '2026-03-11', return_date: null },
+    { id: 3, member_name: 'Carol Lee', book_title: 'The Great Gatsby', borrow_date: '2026-02-28', due_date: '2026-03-14', return_date: null }
+  ];
+
+  const mockOverdue = [
+    { book: 'Moby Dick', member: 'David Kim', dueDate: '2026-02-15', fine: 'LKR 180' },
+    { book: 'Pride and Prejudice', member: 'Eva Wang', dueDate: '2026-02-20', fine: 'LKR 130' }
+  ];
+
+
+  // Fetch dashboard stats from backend
+  const fetchDashboardData = async () => {
+    try {
+      setLoading(true);
+      // Fetch all dashboard data in parallel
+      const [statsData, recentData, overdueData] = await Promise.all([
+        fetchDashboardStats(),
+        fetchRecentTransactions(),
+        fetchOverdueBooks()
+      ]);
+      
+      if (statsData && statsData.totalBooks !== undefined) {
+        setStats(statsData);
+      } else {
+        setStats(mockStats);
+      }
+      
+      if (recentData && recentData.recentTransactions) {
+        setRecentTransactions(recentData.recentTransactions);
+      } else {
+        setRecentTransactions(mockTransactions);
+      }
+      
+      if (overdueData && overdueData.overdueBooks) {
+        setOverdueBooksList(overdueData.overdueBooks);
+      } else {
+        setOverdueBooksList(mockOverdue);
+      }
+    } catch (err) {
+      // Use mock data on error
+      setStats(mockStats);
+      setRecentTransactions(mockTransactions);
+      setOverdueBooksList(mockOverdue);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    // In a real app, this data would come from an API
-    // For now, we'll simulate with dummy data
-    setStats({
-      totalBooks: 124,
-      totalMembers: 89,
-      borrowedBooks: 32,
-      overdueBooks: 5,
-      totalTransactions: 42,
-      totalFines: 27.50
-    });
-
-    // Sample recent transactions with updated names
-    setRecentTransactions([
-      { id: 1, member: 'Chirantha J Ellepola', book: 'The Great Gatsby', action: 'borrowed', date: '2 hours ago' },
-      { id: 2, member: 'Lakshitha Dinesh', book: 'To Kill a Mockingbird', action: 'returned', date: '5 hours ago' },
-      { id: 3, member: 'Nadeesha Akalanka', book: '1984', action: 'borrowed', date: '1 day ago' },
-      { id: 4, member: 'Kavishka Fonseka', book: 'Pride and Prejudice', action: 'renewed', date: '2 days ago' },
-      { id: 5, member: 'Nimesh Harsha', book: 'The Catcher in the Rye', action: 'borrowed', date: '3 days ago' }
-    ]);
-
-    // Sample overdue books with updated names
-    setOverdueBooks([
-      { id: 1, member: 'Harshana Prabhath', book: 'Animal Farm', dueDate: '2023-05-10', daysOverdue: 5, fine: 'LKR 500.00' },
-      { id: 2, member: 'Dinura Weerasingha', book: 'Brave New World', dueDate: '2023-05-08', daysOverdue: 7, fine: 'LKR 700.00' },
-      { id: 3, member: 'Chirantha J Ellepola', book: 'Lord of the Flies', dueDate: '2023-05-12', daysOverdue: 3, fine: 'LKR 300.00' }
-    ]);
+    fetchDashboardData();
   }, []);
 
   return (
     <div>
       <h2 className="page-title">Dashboard</h2>
       
+      {error && (
+        <div className="alert alert-error">
+          {error}
+        </div>
+      )}
+
+      {loading && (
+        <div className="loading">
+          Loading dashboard data...
+        </div>
+      )}
+
       {/* Stats Cards */}
       <div className="dashboard-grid">
         <div className="stat-card blue">
@@ -90,20 +140,6 @@ const Dashboard = () => {
             </div>
           </div>
         </div>
-        
-        <div className="stat-card red">
-          <div className="stat-card-header">
-            <div>
-              <p className="stat-card-title">Overdue Books</p>
-              <p className="stat-card-value">{stats.overdueBooks}</p>
-            </div>
-            <div className="stat-card-icon">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-          </div>
-        </div>
       </div>
 
       {/* Additional Stats */}
@@ -112,71 +148,30 @@ const Dashboard = () => {
           <h3 className="additional-stat-title">Total Transactions</h3>
           <p className="additional-stat-value">{stats.totalTransactions}</p>
         </div>
-        
-        <div className="additional-stat-card">
-          <h3 className="additional-stat-title">Total Fines Collected</h3>
-          <p className="additional-stat-value purple-value">LKR {stats.totalFines.toFixed(2)}</p>
-        </div>
       </div>
 
-      {/* Recent Activity and Overdue Books */}
-      <div className="content-grid">
-        {/* Recent Activity */}
-        <div className="content-card">
-          <div className="card-header">
-            <h3 className="card-title">Recent Activity</h3>
-            <button className="view-all-btn">View All</button>
-          </div>
-          <div className="activity-list">
-            {recentTransactions.map((transaction) => (
-              <div key={transaction.id} className="activity-item">
-                <div className="activity-icon">
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                </div>
-                <div className="activity-content">
-                  <p className="activity-text">
-                    {transaction.member} <span>{transaction.action}</span> "{transaction.book}"
-                  </p>
-                  <p className="activity-date">{transaction.date}</p>
-                </div>
-              </div>
-            ))}
-          </div>
+      {/* Recent Activity */}
+      <div className="content-card">
+        <div className="card-header">
+          <h3 className="card-title">Recent Activity</h3>
+          <button className="view-all-btn">View All</button>
         </div>
-
-        {/* Overdue Books */}
-        <div className="content-card">
-          <div className="card-header">
-            <h3 className="card-title">Overdue Books</h3>
-            <button className="view-all-btn">View All</button>
-          </div>
-          <div className="table-container">
-            <table>
-              <thead>
-                <tr>
-                  <th>Member</th>
-                  <th>Book</th>
-                  <th>Due Date</th>
-                  <th>Fine</th>
-                </tr>
-              </thead>
-              <tbody>
-                {overdueBooks.map((book) => (
-                  <tr key={book.id}>
-                    <td>{book.member}</td>
-                    <td>{book.book}</td>
-                    <td>{book.dueDate}</td>
-                    <td className="status-badge overdue">
-                      <span className="status-dot"></span>
-                      {book.fine}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+        <div className="activity-list">
+          {recentTransactions.map((transaction) => (
+            <div key={transaction.id} className="activity-item">
+              <div className="activity-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+              <div className="activity-content">
+                <p className="activity-text">
+                  {transaction.member} <span>{transaction.action}</span> "{transaction.book}"
+                </p>
+                <p className="activity-date">{transaction.date}</p>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </div>

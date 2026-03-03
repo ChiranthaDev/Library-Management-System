@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { fetchBooks, createBook, updateBook, deleteBook } from '../utils/api';
 import '../styles/Books.css';
 
 const Books = () => {
@@ -14,26 +15,58 @@ const Books = () => {
     author: '',
     isbn: '',
     category: '',
-    availableCopies: 1
+    available_copies: 1,
+    total_copies: 1
   });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  // Sample book data
-  const sampleBooks = [
-    { id: 1, title: 'The Great Gatsby', author: 'F. Scott Fitzgerald', isbn: '978-0-7432-7356-5', category: 'Fiction', availableCopies: 3 },
-    { id: 2, title: 'To Kill a Mockingbird', author: 'Harper Lee', isbn: '978-0-06-112008-4', category: 'Fiction', availableCopies: 0 },
-    { id: 3, title: '1984', author: 'George Orwell', isbn: '978-0-452-28423-4', category: 'Dystopian', availableCopies: 2 },
-    { id: 4, title: 'Pride and Prejudice', author: 'Jane Austen', isbn: '978-0-14-143951-8', category: 'Romance', availableCopies: 1 },
-    { id: 5, title: 'The Catcher in the Rye', author: 'J.D. Salinger', isbn: '978-0-316-76948-0', category: 'Fiction', availableCopies: 4 },
-    { id: 6, title: 'Brave New World', author: 'Aldous Huxley', isbn: '978-0-06-085052-4', category: 'Dystopian', availableCopies: 0 },
-    { id: 7, title: 'The Lord of the Rings', author: 'J.R.R. Tolkien', isbn: '978-0-544-00341-5', category: 'Fantasy', availableCopies: 2 }
+  // Mock sample books data
+  const mockBooks = [
+    { id: 1, title: 'The Adventures of Tom Sawyer', author: 'Mark Twain', isbn: '9780143039563', category: 'Fiction', available_copies: 5, total_copies: 5 },
+    { id: 2, title: '1984', author: 'George Orwell', isbn: '9780451524935', category: 'Dystopian', available_copies: 4, total_copies: 4 },
+    { id: 3, title: 'To Kill a Mockingbird', author: 'Harper Lee', isbn: '9780061120084', category: 'Classic', available_copies: 6, total_copies: 6 },
+    { id: 4, title: 'The Great Gatsby', author: 'F. Scott Fitzgerald', isbn: '9780743273565', category: 'Classic', available_copies: 3, total_copies: 3 },
+    { id: 5, title: 'Moby Dick', author: 'Herman Melville', isbn: '9781503280786', category: 'Adventure', available_copies: 2, total_copies: 2 },
+    { id: 6, title: 'Pride and Prejudice', author: 'Jane Austen', isbn: '9780141040349', category: 'Romance', available_copies: 7, total_copies: 7 },
+    { id: 7, title: 'War and Peace', author: 'Leo Tolstoy', isbn: '9780199232765', category: 'Historical', available_copies: 1, total_copies: 1 },
+    { id: 8, title: 'The Hobbit', author: 'J.R.R. Tolkien', isbn: '9780547928227', category: 'Fantasy', available_copies: 8, total_copies: 8 },
+    { id: 9, title: 'Harry Potter and the Sorcerer\'s Stone', author: 'J.K. Rowling', isbn: '9780590353427', category: 'Fantasy', available_copies: 10, total_copies: 10 },
+    { id: 10, title: 'The Catcher in the Rye', author: 'J.D. Salinger', isbn: '9780316769488', category: 'Classic', available_copies: 4, total_copies: 4 }
   ];
 
-  // Get unique categories for filter dropdown
-  const categories = [...new Set(sampleBooks.map(book => book.category))];
+  // Fetch books from backend
+  const fetchBooksData = async () => {
+    try {
+      setLoading(true);
+      const data = await fetchBooks();
+      
+      if (data.books && data.books.length > 0) {
+        // Map the database fields to component fields
+        const mappedBooks = data.books.map(book => ({
+          id: book.id,
+          title: book.title,
+          author: book.author,
+          isbn: book.isbn,
+          category: book.category,
+          available_copies: book.available_copies,
+          total_copies: book.total_copies
+        }));
+        setBooks(mappedBooks);
+      } else {
+        // Use mock data if API returns empty
+        setBooks(mockBooks);
+      }
+    } catch (err) {
+      // Use mock data on error
+      setBooks(mockBooks);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    // In a real app, this data would come from an API
-    setBooks(sampleBooks);
+    fetchBooksData();
   }, []);
 
   const handleInputChange = (e) => {
@@ -51,7 +84,8 @@ const Books = () => {
       author: '',
       isbn: '',
       category: '',
-      availableCopies: 1
+      available_copies: 1,
+      total_copies: 1
     });
     setShowAddForm(true);
   };
@@ -63,210 +97,290 @@ const Books = () => {
       author: book.author,
       isbn: book.isbn,
       category: book.category,
-      availableCopies: book.availableCopies
+      available_copies: book.available_copies,
+      total_copies: book.total_copies
     });
     setShowEditForm(true);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (currentBook) {
-      // Edit existing book
-      setBooks(prev => prev.map(book => 
-        book.id === currentBook.id 
-          ? { ...book, ...formData, availableCopies: parseInt(formData.availableCopies) }
-          : book
-      ));
-    } else {
-      // Add new book
-      const newBook = {
-        id: books.length + 1,
-        ...formData,
-        availableCopies: parseInt(formData.availableCopies)
+    try {
+      const bookData = {
+        title: formData.title,
+        author: formData.author,
+        isbn: formData.isbn,
+        category: formData.category,
+        available_copies: parseInt(formData.available_copies),
+        total_copies: parseInt(formData.total_copies)
       };
-      setBooks(prev => [...prev, newBook]);
+      
+      if (currentBook) {
+        // Edit existing book
+        const data = await updateBook(undefined, currentBook.id, bookData);
+        
+        if (data.message) {
+          await fetchBooksData(); // Refresh the book list
+        } else {
+          setError('Failed to update book');
+          return;
+        }
+      } else {
+        // Add new book
+        const data = await createBook(undefined, bookData);
+        
+        if (data.message) {
+          await fetchBooksData(); // Refresh the book list
+        } else {
+          setError('Failed to add book');
+          return;
+        }
+      }
+      
+      // Reset form
+      setFormData({
+        title: '',
+        author: '',
+        isbn: '',
+        category: '',
+        available_copies: 1,
+        total_copies: 1
+      });
+      setShowAddForm(false);
+      setShowEditForm(false);
+    } catch (err) {
+      setError('Error saving book: ' + err.message);
     }
-    setFormData({
-      title: '',
-      author: '',
-      isbn: '',
-      category: '',
-      availableCopies: 1
-    });
-    setShowAddForm(false);
-    setShowEditForm(false);
   };
 
-  const handleDelete = (id) => {
-    setBooks(prev => prev.filter(book => book.id !== id));
+  const handleDelete = async (id) => {
+    try {
+      const data = await deleteBook(undefined, id);
+      
+      if (data.message) {
+        await fetchBooksData(); // Refresh the book list
+      } else {
+        setError('Failed to delete book');
+      }
+    } catch (err) {
+      setError('Error deleting book: ' + err.message);
+    }
   };
 
   const filteredBooks = books.filter(book => {
     const matchesSearch = 
       book.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
       book.author.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      book.isbn.includes(searchTerm);
+      (book.isbn && book.isbn.includes(searchTerm));
     
     const matchesCategory = categoryFilter ? book.category === categoryFilter : true;
     
     const matchesAvailability = availabilityFilter 
       ? availabilityFilter === 'available' 
-        ? book.availableCopies > 0 
-        : book.availableCopies === 0
+        ? book.available_copies > 0 
+        : book.available_copies === 0
       : true;
     
     return matchesSearch && matchesCategory && matchesAvailability;
   });
 
+  const categories = [...new Set(books.map(book => book.category).filter(Boolean))];
+
   return (
-    <div>
-      <div className="page-header">
-        <h2 className="page-title">Books Management</h2>
-        <button 
-          onClick={handleAddBook}
-          className="btn btn-primary"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-          </svg>
-          Add Book
+    <div className="books-container">
+      <div className="books-header">
+        <h2>Books Management</h2>
+        <button className="btn btn-primary" onClick={handleAddBook}>
+          Add New Book
         </button>
       </div>
 
-      {/* Filter Section */}
-      <div className="filter-section">
-        <div className="filter-grid">
-          <div>
-            <label className="form-label">Search</label>
-            <input
-              type="text"
-              placeholder="Search by title, author, or ISBN..."
-              className="form-control"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
-          <div>
-            <label className="form-label">Category</label>
-            <select
-              className="form-control"
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-            >
-              <option value="">All Categories</option>
-              {categories.map(category => (
-                <option key={category} value={category}>{category}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="form-label">Availability</label>
-            <select
-              className="form-control"
-              value={availabilityFilter}
-              onChange={(e) => setAvailabilityFilter(e.target.value)}
-            >
-              <option value="">All Availability</option>
-              <option value="available">Available</option>
-              <option value="unavailable">Unavailable</option>
-            </select>
-          </div>
+      {/* Search and Filters */}
+      <div className="books-filters">
+        <div className="search-box">
+          <input
+            type="text"
+            placeholder="Search books..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </div>
+        
+        <div className="filter-group">
+          <select 
+            value={categoryFilter} 
+            onChange={(e) => setCategoryFilter(e.target.value)}
+          >
+            <option value="">All Categories</option>
+            {categories.map(category => (
+              <option key={category} value={category}>{category}</option>
+            ))}
+          </select>
+          
+          <select 
+            value={availabilityFilter} 
+            onChange={(e) => setAvailabilityFilter(e.target.value)}
+          >
+            <option value="">All Availability</option>
+            <option value="available">Available</option>
+            <option value="unavailable">Unavailable</option>
+          </select>
         </div>
       </div>
 
-      {/* Add/Edit Book Form Modal */}
-      {(showAddForm || showEditForm) && (
-        <div className="form-container">
-          <div className="form-card">
-            <div className="form-header">
-              <h3 className="form-title">{showEditForm ? 'Edit Book' : 'Add New Book'}</h3>
+      {/* Books Table */}
+      {loading ? (
+        <div className="loading">Loading books...</div>
+      ) : error ? (
+        <div className="error-message">{error}</div>
+      ) : (
+        <div className="books-table-container">
+          <table className="books-table">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Author</th>
+                <th>ISBN</th>
+                <th>Category</th>
+                <th>Availability</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredBooks.length > 0 ? (
+                filteredBooks.map(book => (
+                  <tr key={book.id}>
+                    <td>{book.title}</td>
+                    <td>{book.author}</td>
+                    <td>{book.isbn || 'N/A'}</td>
+                    <td>{book.category || 'N/A'}</td>
+                    <td>
+                      <span className={`status ${book.available_copies > 0 ? 'available' : 'unavailable'}`}>
+                        {book.available_copies} / {book.total_copies}
+                      </span>
+                    </td>
+                    <td>
+                      <button 
+                        className="btn btn-secondary"
+                        onClick={() => handleEditBook(book)}
+                      >
+                        Edit
+                      </button>
+                      <button 
+                        className="btn btn-danger"
+                        onClick={() => handleDelete(book.id)}
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="6" className="no-data">
+                    No books found matching your criteria
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Add Book Modal */}
+      {showAddForm && (
+        <div className="modal-overlay">
+          <div className="modal">
+            <div className="modal-header">
+              <h3>Add New Book</h3>
               <button 
-                onClick={() => {
-                  setShowAddForm(false);
-                  setShowEditForm(false);
-                }}
-                className="form-close"
+                className="close-btn"
+                onClick={() => setShowAddForm(false)}
               >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
+                &times;
               </button>
             </div>
             <form onSubmit={handleSubmit}>
-              <div className="form-body">
+              <div className="form-group">
+                <label>Title:</label>
+                <input
+                  type="text"
+                  name="title"
+                  value={formData.title}
+                  onChange={handleInputChange}
+                  required
+                />
+              </div>
+              
+              <div className="form-group">
+                <label>Author:</label>
+                <input
+                  type="text"
+                  name="author"
+                  value={formData.author}
+                  onChange={handleInputChange}
+                  required
+                />
+              </div>
+              
+              <div className="form-row">
                 <div className="form-group">
-                  <label className="form-label">Title</label>
-                  <input
-                    type="text"
-                    name="title"
-                    value={formData.title}
-                    onChange={handleInputChange}
-                    className="form-control"
-                    required
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Author</label>
-                  <input
-                    type="text"
-                    name="author"
-                    value={formData.author}
-                    onChange={handleInputChange}
-                    className="form-control"
-                    required
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">ISBN</label>
+                  <label>ISBN:</label>
                   <input
                     type="text"
                     name="isbn"
                     value={formData.isbn}
                     onChange={handleInputChange}
-                    className="form-control"
-                    required
                   />
                 </div>
+                
                 <div className="form-group">
-                  <label className="form-label">Category</label>
+                  <label>Category:</label>
                   <input
                     type="text"
                     name="category"
                     value={formData.category}
                     onChange={handleInputChange}
-                    className="form-control"
+                  />
+                </div>
+              </div>
+              
+              <div className="form-row">
+                <div className="form-group">
+                  <label>Available Copies:</label>
+                  <input
+                    type="number"
+                    name="available_copies"
+                    value={formData.available_copies}
+                    onChange={handleInputChange}
+                    min="0"
                     required
                   />
                 </div>
+                
                 <div className="form-group">
-                  <label className="form-label">Available Copies</label>
+                  <label>Total Copies:</label>
                   <input
                     type="number"
-                    name="availableCopies"
-                    min="0"
-                    value={formData.availableCopies}
+                    name="total_copies"
+                    value={formData.total_copies}
                     onChange={handleInputChange}
-                    className="form-control"
+                    min="1"
                     required
                   />
                 </div>
               </div>
-              <div className="form-footer">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowAddForm(false);
-                    setShowEditForm(false);
-                  }}
-                  className="btn btn-outline"
+              
+              <div className="modal-footer">
+                <button 
+                  type="button" 
+                  className="btn btn-secondary"
+                  onClick={() => setShowAddForm(false)}
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                >
-                  {showEditForm ? 'Update Book' : 'Add Book'}
+                <button type="submit" className="btn btn-primary">
+                  Add Book
                 </button>
               </div>
             </form>
@@ -274,72 +388,106 @@ const Books = () => {
         </div>
       )}
 
-      {/* Books Table */}
-      <div className="table-container">
-        <table>
-          <thead>
-            <tr>
-              <th>Title</th>
-              <th>Author</th>
-              <th>ISBN</th>
-              <th>Category</th>
-              <th>Available</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredBooks.map((book) => (
-              <tr key={book.id}>
-                <td>{book.title}</td>
-                <td>{book.author}</td>
-                <td>{book.isbn}</td>
-                <td>
-                  <span className="status-badge borrowed">
-                    {book.category}
-                  </span>
-                </td>
-                <td>
-                  {book.availableCopies > 0 ? (
-                    <span className="status-badge available">
-                      <span className="status-dot"></span>
-                      {book.availableCopies} copies
-                    </span>
-                  ) : (
-                    <span className="status-badge unavailable">
-                      <span className="status-dot"></span>
-                      Not Available
-                    </span>
-                  )}
-                </td>
-                <td>
-                  <div className="btn-group">
-                    <button 
-                      onClick={() => handleEditBook(book)}
-                      className="btn btn-sm btn-outline"
-                    >
-                      Edit
-                    </button>
-                    <button 
-                      onClick={() => handleDelete(book.id)}
-                      className="btn btn-sm btn-danger"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {filteredBooks.length === 0 && (
-          <div className="empty-state">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-            </svg>
-            <p>No books found matching your search criteria.</p>
+      {/* Edit Book Modal */}
+      {showEditForm && (
+        <div className="modal-overlay">
+          <div className="modal">
+            <div className="modal-header">
+              <h3>Edit Book</h3>
+              <button 
+                className="close-btn"
+                onClick={() => setShowEditForm(false)}
+              >
+                &times;
+              </button>
+            </div>
+            <form onSubmit={handleSubmit}>
+              <div className="form-group">
+                <label>Title:</label>
+                <input
+                  type="text"
+                  name="title"
+                  value={formData.title}
+                  onChange={handleInputChange}
+                  required
+                />
+              </div>
+              
+              <div className="form-group">
+                <label>Author:</label>
+                <input
+                  type="text"
+                  name="author"
+                  value={formData.author}
+                  onChange={handleInputChange}
+                  required
+                />
+              </div>
+              
+              <div className="form-row">
+                <div className="form-group">
+                  <label>ISBN:</label>
+                  <input
+                    type="text"
+                    name="isbn"
+                    value={formData.isbn}
+                    onChange={handleInputChange}
+                  />
+                </div>
+                
+                <div className="form-group">
+                  <label>Category:</label>
+                  <input
+                    type="text"
+                    name="category"
+                    value={formData.category}
+                    onChange={handleInputChange}
+                  />
+                </div>
+              </div>
+              
+              <div className="form-row">
+                <div className="form-group">
+                  <label>Available Copies:</label>
+                  <input
+                    type="number"
+                    name="available_copies"
+                    value={formData.available_copies}
+                    onChange={handleInputChange}
+                    min="0"
+                    required
+                  />
+                </div>
+                
+                <div className="form-group">
+                  <label>Total Copies:</label>
+                  <input
+                    type="number"
+                    name="total_copies"
+                    value={formData.total_copies}
+                    onChange={handleInputChange}
+                    min="1"
+                    required
+                  />
+                </div>
+              </div>
+              
+              <div className="modal-footer">
+                <button 
+                  type="button" 
+                  className="btn btn-secondary"
+                  onClick={() => setShowEditForm(false)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary">
+                  Update Book
+                </button>
+              </div>
+            </form>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 };

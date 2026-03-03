@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Dashboard from './components/Dashboard';
 import Books from './components/Books';
 import Members from './components/Members';
@@ -7,6 +7,23 @@ import './styles/App.css';
 
 function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
+
+  useEffect(() => {
+    const lastActiveTab = localStorage.getItem('lastActiveTab') || 'dashboard';
+    setActiveTab(lastActiveTab);
+  }, []);
+
+  const handleLogout = () => {
+    // simply reset to dashboard and clear stored tab
+    localStorage.removeItem('lastActiveTab');
+    setActiveTab('dashboard');
+  };
+
+  const handleTabChange = (tab) => {
+    setActiveTab(tab);
+    // Save the current tab to localStorage
+    localStorage.setItem('lastActiveTab', tab);
+  };
 
   const renderActiveComponent = () => {
     switch (activeTab) {
@@ -21,6 +38,7 @@ function App() {
     }
   };
 
+
   return (
     <div className="app">
       {/* Navigation Bar */}
@@ -34,7 +52,7 @@ function App() {
           </div>
           <div className="nav-links">
             <button 
-              onClick={() => setActiveTab('dashboard')}
+              onClick={() => handleTabChange('dashboard')}
               className={`nav-link ${activeTab === 'dashboard' ? 'active' : ''}`}
             >
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -43,7 +61,7 @@ function App() {
               Dashboard
             </button>
             <button 
-              onClick={() => setActiveTab('books')}
+              onClick={() => handleTabChange('books')}
               className={`nav-link ${activeTab === 'books' ? 'active' : ''}`}
             >
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -52,7 +70,7 @@ function App() {
               Books
             </button>
             <button 
-              onClick={() => setActiveTab('members')}
+              onClick={() => handleTabChange('members')}
               className={`nav-link ${activeTab === 'members' ? 'active' : ''}`}
             >
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -61,7 +79,7 @@ function App() {
               Members
             </button>
             <button 
-              onClick={() => setActiveTab('transactions')}
+              onClick={() => handleTabChange('transactions')}
               className={`nav-link ${activeTab === 'transactions' ? 'active' : ''}`}
             >
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -83,7 +101,7 @@ function App() {
       {/* Footer */}
       <footer className="footer">
         <div className="container">
-          <p>© {new Date().getFullYear()} Library Management System. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} Rusigama Public Library. All rights reserved.</p>
         </div>
       </footer>
     </div>
